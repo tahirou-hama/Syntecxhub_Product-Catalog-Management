@@ -73,7 +73,7 @@ const productSchema = new mongoose.Schema(
 // Indexes for common catalog searches
 productSchema.index({name: 1});
 productSchema.index({category: 1});
-productSchema.index({ categroy: 1, price: 1});
+productSchema.index({ category: 1, price: 1});
 
 const Product = mongoose.model('Product', productSchema);
 
