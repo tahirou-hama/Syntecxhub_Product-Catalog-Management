@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import {
   Package,
   Search,
@@ -8,6 +9,7 @@ import {
   Plus,
   Pencil,
   Trash2,
+  Eye,
 } from "lucide-react";
 
 import ProductFormModal from "../components/products/ProductFormModal";
@@ -37,6 +39,7 @@ const Products = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [totalProducts, setTotalProducts] = useState(0);
   const [deletingProduct, setDeletingProduct] = useState(null);
+  const navigate = useNavigate();
 
   const [sortBy, order] = sort.split(":");
 
@@ -278,10 +281,7 @@ const Products = () => {
                   >
                     {/* Product information */}
                     <div className="flex min-w-0 items-start gap-3">
-                      <ProductImage
-                        src={product.image}
-                        alt={product.name}
-                      />
+                      <ProductImage src={product.image} alt={product.name} />
 
                       <div className="min-w-0 flex-1">
                         <h3 className="break-words text-sm font-semibold text-slate-900">
@@ -325,6 +325,16 @@ const Products = () => {
 
                     {/* Mobile actions */}
                     <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/products/${product._id}`)}
+                        aria-label={`View ${product.name}`}
+                        className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+                      >
+                        <Eye size={16} />
+                        View
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
@@ -437,6 +447,17 @@ const Products = () => {
 
                         <td className="px-3 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/products/${product._id}`)
+                              }
+                              aria-label={`View ${product.name}`}
+                              title="View product details"
+                              className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+                            >
+                              <Eye size={16} />
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
