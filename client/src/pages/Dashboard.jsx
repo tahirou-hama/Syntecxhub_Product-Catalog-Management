@@ -6,6 +6,7 @@ import {
   DollarSign,
   TrendingUp,
   RefreshCw,
+  Tags,
 } from "lucide-react";
 
 import dashboardService from "../services/dashboardService";
@@ -135,6 +136,13 @@ const Dashboard = () => {
       description: "Average price per catalog product",
       icon: TrendingUp,
       color: "red",
+    },
+    {
+      title: "Total Categories",
+      value: numberFormatter.format(stats.totalCategories),
+      description: "Categories in your catalog",
+      icon: Tags,
+      color: "blue",
     },
   ];
 

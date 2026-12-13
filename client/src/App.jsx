@@ -9,6 +9,7 @@ import Unauthorized from './pages/Unauthorized';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import ProductDetails from './pages/ProductDetails';
+import Categories from "./pages/Categories";
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="products" element={<Products />} />
               <Route path="products/:id" element={<ProductDetails />} />
+              <Route path="categories" element={<Categories />} />
             </Route>
           </Route>
 

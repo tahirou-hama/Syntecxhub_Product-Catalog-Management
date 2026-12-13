@@ -17,6 +17,7 @@ import productService from "../services/productService";
 import LoadingScreen from "../components/common/LoadingScreen";
 import ProductImage from "../components/products/ProductImage";
 import DeleteProductModal from "../components/products/DeleteProductModal";
+import categoryService from "../services/categoryService";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -40,6 +41,9 @@ const Products = () => {
   const [totalProducts, setTotalProducts] = useState(0);
   const [deletingProduct, setDeletingProduct] = useState(null);
   const navigate = useNavigate();
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoryError, setCategoryError] = useState("");
 
   const [sortBy, order] = sort.split(":");
 
@@ -83,6 +87,37 @@ const Products = () => {
       isMounted = false;
     };
   }, [search, category, page, sortBy, order, refreshKey]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCategories = async () => {
+      try {
+        const response = await categoryService.getCategories();
+
+        if (isMounted) {
+          setCategories(response.categories || []);
+          setCategoryError("");
+        }
+      } catch (err) {
+        if (isMounted) {
+          setCategoryError(
+            err.response?.data?.message || "Unable to load categories.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setCategoriesLoading(false);
+        }
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleSearch = (value) => {
     setSearch(value);
@@ -197,11 +232,16 @@ const Products = () => {
         <select
           value={category}
           onChange={(event) => handleCategoryChange(event.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-500"
+          disabled={categoriesLoading || Boolean(categoryError)}
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <option value="">All categories</option>
-          <option value="Electronics">Electronics</option>
-          <option value="Furniture">Furniture</option>
+
+          {categories.map((item) => (
+            <option key={item._id} value={item.name}>
+              {item.name}
+            </option>
+          ))}
         </select>
 
         <select
@@ -219,6 +259,15 @@ const Products = () => {
           <option value="stock:desc">Stock: High to low</option>
         </select>
       </section>
+
+      {categoryError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {categoryError}
+        </div>
+      )}
 
       {/* Error state */}
       {error && (

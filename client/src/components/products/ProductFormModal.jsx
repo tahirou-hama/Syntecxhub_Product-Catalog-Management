@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Package, AlertCircle } from 'lucide-react';
+
+import categoryService from '../../services/categoryService';
 
 const initialFormData = {
   name: '',
@@ -26,9 +28,48 @@ const ProductFormModal = ({ product = null, onClose, onSubmit }) => {
       : initialFormData
   );
 
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoryLoadError, setCategoryLoadError] = useState('');
+
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  // Fetch available categories from the API.
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCategories = async () => {
+      try {
+        setCategoriesLoading(true);
+        setCategoryLoadError('');
+
+        const response = await categoryService.getCategories();
+
+        if (isMounted) {
+          setCategories(response.categories || []);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setCategoryLoadError(
+            error.response?.data?.message ||
+              'Unable to load categories. Please try again.'
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setCategoriesLoading(false);
+        }
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -60,9 +101,7 @@ const ProductFormModal = ({ product = null, onClose, onSubmit }) => {
     }
 
     if (!formData.category.trim()) {
-      newErrors.category = 'Category is required.';
-    } else if (formData.category.trim().length > 60) {
-      newErrors.category = 'Category cannot exceed 60 characters.';
+      newErrors.category = 'Please select a category.';
     }
 
     if (
@@ -103,6 +142,11 @@ const ProductFormModal = ({ product = null, onClose, onSubmit }) => {
     setSubmitError('');
 
     if (!validateForm()) return;
+
+    if (categoriesLoading || categoryLoadError) {
+      setSubmitError('Please wait until categories are available.');
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -238,15 +282,40 @@ const ProductFormModal = ({ product = null, onClose, onSubmit }) => {
                 Category *
               </label>
 
-              <input
+              <select
                 id="product-category"
                 name="category"
                 value={formData.category}
                 onChange={handleChange}
-                maxLength={60}
-                placeholder="e.g. Electronics"
-                className={inputClass}
-              />
+                disabled={categoriesLoading || Boolean(categoryLoadError)}
+                className={`${inputClass} bg-white disabled:cursor-not-allowed disabled:bg-slate-50`}
+              >
+                <option value="">
+                  {categoriesLoading
+                    ? 'Loading categories...'
+                    : 'Select a category'}
+                </option>
+
+                {categories.map((category) => (
+                  <option key={category._id} value={category.name}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+
+              {categoryLoadError && (
+                <p role="alert" className="mt-1 text-xs text-red-600">
+                  {categoryLoadError}
+                </p>
+              )}
+
+              {!categoriesLoading &&
+                !categoryLoadError &&
+                categories.length === 0 && (
+                  <p className="mt-1 text-xs text-amber-600">
+                    No categories available. Create a category first.
+                  </p>
+                )}
 
               {errors.category && (
                 <p className="mt-1 text-xs text-red-600">
@@ -337,7 +406,12 @@ const ProductFormModal = ({ product = null, onClose, onSubmit }) => {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={
+                submitting ||
+                categoriesLoading ||
+                Boolean(categoryLoadError) ||
+                categories.length === 0
+              }
               className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting

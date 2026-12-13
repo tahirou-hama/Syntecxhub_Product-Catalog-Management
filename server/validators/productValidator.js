@@ -1,6 +1,24 @@
 import { body } from 'express-validator';
 
-// Validate fields when creating a product
+import Category from '../models/Category.js';
+
+// Check whether a category exists (case-insensitive).
+const validateCategoryExists = async (value) => {
+    const category = await Category.findOne({
+        name: value,
+    }).collation({
+        locale: 'en',
+        strength: 2,
+    });
+
+    if (!category) {
+        throw new Error('Selected category does not exist.');
+    }
+
+    return true;
+};
+
+// Validate fields when creating a product.
 export const createProductValidator = [
     body('name')
         .trim()
@@ -9,7 +27,7 @@ export const createProductValidator = [
         .bail()
         .isLength({ max: 120 })
         .withMessage('Product name cannot exceed 120 characters.'),
-    
+
     body('description')
         .trim()
         .notEmpty()
@@ -24,7 +42,9 @@ export const createProductValidator = [
         .withMessage('Product category is required.')
         .bail()
         .isLength({ max: 60 })
-        .withMessage('Category cannot exceed 60 characters.'),
+        .withMessage('Category cannot exceed 60 characters.')
+        .bail()
+        .custom(validateCategoryExists),
 
     body('price')
         .notEmpty()
@@ -59,7 +79,7 @@ export const createProductValidator = [
         .trim(),
 ];
 
-// Validate only the fields supplied when updating a product
+// Validate only the fields supplied when updating a product.
 export const updateProductValidator = [
     body('name')
         .optional()
@@ -86,8 +106,10 @@ export const updateProductValidator = [
         .withMessage('Product category cannot be empty.')
         .bail()
         .isLength({ max: 60 })
-        .withMessage('Category cannot exceed 60 characters.'),
-    
+        .withMessage('Category cannot exceed 60 characters.')
+        .bail()
+        .custom(validateCategoryExists),
+
     body('price')
         .optional()
         .isFloat({ gt: 0 })

@@ -8,6 +8,7 @@ import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import categoryRoutes from './routes/categoryRoutes.js';
 
 dotenv.config();
 
@@ -24,8 +25,8 @@ app.use(
 );
 
 // Parse incoming requests
-app.use(express.json({limit: '10kb'}));
-app.use(express.urlencoded({extended: true}));
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // General API rate limiter
@@ -42,8 +43,10 @@ const apiLimiter = rateLimit({
 
 app.use('/api', apiLimiter);
 
+// API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // Health-check endpoint
