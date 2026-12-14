@@ -49,6 +49,7 @@ jobs:
           NODE_ENV=test
           CLIENT_URL=http://localhost:5173
           MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_test
+          JWT_SECRET=ci-only-backend-test-secret-not-for-production-123456789
           EOF
 
       - name: Run backend tests
