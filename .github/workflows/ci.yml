@@ -1,0 +1,170 @@
+name: Product Catalog CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Configure isolated test environment
+        working-directory: server
+        run: |
+          cat > .env.test <<'EOF'
+          NODE_ENV=test
+          CLIENT_URL=http://localhost:5173
+          MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_test
+          EOF
+
+      - name: Run backend tests
+        working-directory: server
+        run: npm test
+
+  frontend-checks:
+    name: Frontend Lint, Tests and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Run ESLint
+        working-directory: client
+        run: npm run lint
+
+      - name: Run frontend tests
+        working-directory: client
+        run: npm run test:run
+
+      - name: Build production frontend
+        working-directory: client
+        env:
+          VITE_API_URL: http://localhost:5000/api
+        run: npm run build
+
+  e2e-tests:
+    name: Playwright End-to-End Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Configure isolated E2E environments
+        run: |
+          cat > server/.env.e2e <<'EOF'
+          NODE_ENV=test
+          PORT=5001
+          CLIENT_URL=http://localhost:5173
+          MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_e2e
+          JWT_SECRET=ci-only-jwt-secret-not-for-production-123456789
+          JWT_EXPIRES_IN=1d
+          COOKIE_SECURE=false
+          ADMIN_NAME=CI Test Administrator
+          ADMIN_EMAIL=ci-admin@example.com
+          ADMIN_PASSWORD=CI_Admin_Password_123!
+          EOF
+
+          cat > client/.env.e2e <<'EOF'
+          VITE_API_URL=http://localhost:5001/api
+          EOF
+
+      - name: Create E2E administrator
+        working-directory: server
+        run: node --env-file=.env.e2e scripts/createAdmin.js
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

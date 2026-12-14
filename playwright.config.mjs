@@ -37,7 +37,7 @@ export default defineConfig({
             timeout: 120000,
         },
         {
-            command: 'npm.cmd run dev -- --host localhost --mode e2e',
+            command: (process.platform === 'win32' ? 'npm.cmd' : 'npm') + ' run dev -- --host localhost --mode e2e',
             cwd: './client',
             url: 'http://localhost:5173',
             reuseExistingServer: false,
