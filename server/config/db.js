@@ -16,7 +16,7 @@ const connectDB = async () => {
             );
         }
 
-        // Never allow automated tests to connect to another database.
+        // Automated tests may only connect to explicitly approved databases.
         if (isTestEnvironment) {
             let databaseName;
 
@@ -28,9 +28,14 @@ const connectDB = async () => {
                 throw new Error('MONGODB_TEST_URI is not a valid MongoDB URI.');
             }
 
-            if (databaseName !== 'product_catalog_test') {
+            const allowedTestDatabases = [
+                'product_catalog_test',
+                'product_catalog_e2e',
+            ];
+
+            if (!allowedTestDatabases.includes(databaseName)) {
                 throw new Error(
-                    'Automated tests can only connect to product_catalog_test.'
+                    'Automated tests can only connect to product_catalog_test or product_catalog_e2e.'
                 );
             }
         }
