@@ -11,21 +11,11 @@ permissions:
   contents: read
 
 jobs:
+
   backend-tests:
     name: Backend Integration Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
-    services:
-      mongodb:
-        image: mongo:8.0
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\")'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
       - name: Checkout repository
@@ -42,20 +32,43 @@ jobs:
         working-directory: server
         run: npm ci
 
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d --name mongodb -p 27017:27017 mongo:8.0 mongod --replSet rs0 --bind_ip_all
+
+          for attempt in $(seq 1 30); do
+            if docker exec mongodb mongosh --quiet --eval "db.adminCommand('ping').ok" | grep -q 1; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker exec mongodb mongosh --quiet --eval "rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]})"
+
+          for attempt in $(seq 1 30); do
+            if docker exec mongodb mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true; then
+              echo "MongoDB replica set is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "MongoDB replica set failed to become primary."
+          exit 1
+
       - name: Configure isolated test environment
         working-directory: server
         run: |
           cat > .env.test <<'EOF'
           NODE_ENV=test
           CLIENT_URL=http://localhost:5173
-          MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_test
+          MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_test?replicaSet=rs0
           JWT_SECRET=ci-only-backend-test-secret-not-for-production-123456789
           EOF
 
       - name: Run backend tests
         working-directory: server
         run: npm test
-
   frontend-checks:
     name: Frontend Lint, Tests and Build
     runs-on: ubuntu-latest
@@ -95,17 +108,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
-    services:
-      mongodb:
-        image: mongo:8.0
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\")'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -131,13 +133,37 @@ jobs:
         working-directory: client
         run: npm ci
 
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d --name mongodb -p 27017:27017 mongo:8.0 mongod --replSet rs0 --bind_ip_all
+
+          for attempt in $(seq 1 30); do
+            if docker exec mongodb mongosh --quiet --eval "db.adminCommand('ping').ok" | grep -q 1; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker exec mongodb mongosh --quiet --eval "rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]})"
+
+          for attempt in $(seq 1 30); do
+            if docker exec mongodb mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true; then
+              echo "MongoDB replica set is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "MongoDB replica set failed to become primary."
+          exit 1
+
       - name: Configure isolated E2E environments
         run: |
           cat > server/.env.e2e <<'EOF'
           NODE_ENV=test
           PORT=5001
           CLIENT_URL=http://localhost:5173
-          MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_e2e
+          MONGODB_TEST_URI=mongodb://127.0.0.1:27017/product_catalog_e2e?replicaSet=rs0
           JWT_SECRET=ci-only-jwt-secret-not-for-production-123456789
           JWT_EXPIRES_IN=1d
           COOKIE_SECURE=false
